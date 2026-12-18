@@ -8,10 +8,21 @@ import com.congthiep.ignorepointer.ui.AppNav
 import com.congthiep.ignorepointer.ui.IgnorePointerTheme
 
 class MainActivity : ComponentActivity() {
+    private val graph get() = (application as IgnorePointerApp).graph
+
+    override fun onResume() {
+        super.onResume()
+        graph.guardState.setAppInForeground(true)
+    }
+
+    override fun onPause() {
+        graph.guardState.setAppInForeground(false)
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val graph = (application as IgnorePointerApp).graph
         setContent {
             IgnorePointerTheme { AppNav(graph) }
         }

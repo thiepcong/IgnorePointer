@@ -6,5 +6,5 @@
     android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="false"
     android:description="@string/service_description"
-    android:notificationTimeout="100"
+    android:notificationTimeout="0"
     android:settingsActivity="com.congthiep.ignorepointer.MainActivity" />

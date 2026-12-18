@@ -17,3 +17,8 @@
 8. Lock: power off → 0 overlay windows; keyguard → 0; unlock → zones back.
 9. Stress: 60 fast app↔home switches, 30+ tile toggles, mixed rotation/app switching → overlay count always matches state.
 10. `am crash` → service rebinds and overlays return within seconds.
+11. Conditions (all passed on SM-A155F, Android 15): battery 4% + battery saver; forced Doze deep idle then PIN unlock; memory pressure (trim CRITICAL, kill-all, don't keep activities); thermal SEVERE; 720x1560@280dpi and 1440x3120@600dpi overrides.
+12. Diagnostics: `adb shell dumpsys activity service com.congthiep.ignorepointer/.service.PointerGuardService` prints lock/foreground/display state, the last render and which exit last turned blocking off (`lastOff`).
+
+Notes: Samsung defers QS tile clicks while locked (applied on unlock) and `cmd statusbar click-tile` only works with the shade expanded. Android puts an accessibility service in "crashed" state after repeated crashes in a short time (blocking stops; re-enable or update the app).
+

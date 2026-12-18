@@ -14,14 +14,16 @@ import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.Display
+import java.io.FileDescriptor
+import java.io.PrintWriter
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.core.content.ContextCompat
 import com.congthiep.ignorepointer.IgnorePointerApp
-import com.congthiep.ignorepointer.MainActivity
 import com.congthiep.ignorepointer.di.AppGraph
 import com.congthiep.ignorepointer.domain.model.BlockZone
+import com.congthiep.ignorepointer.domain.model.OffReason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,6 +45,17 @@ class PointerGuardService : AccessibilityService() {
         val showHandle: Boolean,
         val handleY: Float,
         val display: DisplaySize,
+        val blurEnabled: Boolean,
+        val retry: Int,
+    )
+
+    /** Non-settings inputs of a render. */
+    private data class Environment(
+        val foregroundPackage: String?,
+        val display: DisplaySize,
+        val screenLocked: Boolean,
+        val blurEnabled: Boolean,
+        val retry: Int,
     )
 
     private val graph: AppGraph get() = (application as IgnorePointerApp).graph
@@ -51,8 +64,18 @@ class PointerGuardService : AccessibilityService() {
     private var overlay: OverlayController? = null
     private val foregroundPackage = MutableStateFlow<String?>(null)
 
-    /** Current display size; also the source of truth for orientation (updated on rotation / display change). */
+    /** Current display size and rotation (updated on rotation / display change). */
     private val display = MutableStateFlow(DisplaySize(0, 0))
+    private val blurEnabled = MutableStateFlow(false)
+    private var removeBlurListener: (() -> Unit)? = null
+
+    /** Bumped to force another render after a window operation failed (with backoff). */
+    private val retryTick = MutableStateFlow(0)
+    private var retryJob: Job? = null
+    private var lastRender = "none"
+    private var lastInputs = "none"
+    private var retryDelayMs = RETRY_MIN_MS
+
     /**
      * True while the screen is off or the keyguard is showing. Accessibility overlays are drawn above the lock
      * screen, so zones must never be shown there: a zone over the PIN pad would lock the user out.
@@ -65,6 +88,9 @@ class PointerGuardService : AccessibilityService() {
                 Intent.ACTION_USER_PRESENT -> false
                 else -> isKeyguardLocked()
             }
+            // A key-up can be lost while the screen turns off; never carry a "held" volume key across it.
+            if (intent.action == Intent.ACTION_SCREEN_OFF) resetPanicKeys()
+            if (intent.action == Intent.ACTION_SCREEN_ON) refreshImePackages()
         }
     }
     private var screenReceiverRegistered = false
@@ -90,6 +116,7 @@ class PointerGuardService : AccessibilityService() {
         overlay = controller
         scope = newScope
         refreshDisplay()
+        refreshImePackages()
         screenLocked.value = isKeyguardLocked()
         ContextCompat.registerReceiver(
             this,
@@ -106,25 +133,51 @@ class PointerGuardService : AccessibilityService() {
         screenReceiverRegistered = true
         getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
 
+        blurEnabled.value = controller.blurSupported()
+        removeBlurListener = controller.addBlurListener { blurEnabled.value = it }
+
         val repo = graph.settingsRepository
+        // A full-screen block is temporary: never carry it across a reboot or a service restart.
+        newScope.launch { repo.update { if (it.fullScreenActive) it.copy(fullScreenActive = false) else it } }
+
+        val environment = combine(foregroundPackage, display, screenLocked, blurEnabled, retryTick) { pkg, d, locked, blur, retry ->
+            Environment(pkg, d, locked, blur, retry)
+        }
+        val guard = graph.guardState
         newScope.launch {
-            combine(repo.settings, foregroundPackage, display, graph.guardState.editing, screenLocked) { s, pkg, d, editing, locked ->
-                val hidden = editing || locked || d.width == 0
-                val zones = if (hidden) emptyList() else s.activeZones(pkg, packageName)
-                RenderModel(zones, s.showUnlockButton, s.handleY, d)
+            combine(repo.settings, environment, guard.editing, guard.appInForeground) { s, env, editing, ownAppVisible ->
+                lastInputs = "master=${s.masterEnabled} lastOff=${s.lastOff} full=${s.fullScreenActive} zones=${s.activeProfile?.zones?.size} " +
+                    "editing=$editing locked=${env.screenLocked} ownAppVisible=$ownAppVisible pkg=${env.foregroundPackage}"
+                val hidden = editing || env.screenLocked || env.display.width == 0
+                val zones = if (hidden) emptyList() else s.activeZones(env.foregroundPackage, ownAppVisible)
+                // Never let every exit be switched off at once: without the volume combo the handle is forced on.
+                val showHandle = s.showUnlockButton || !s.panicVolumeCombo
+                RenderModel(zones, showHandle, s.handleY, env.display, env.blurEnabled, env.retry)
             }.distinctUntilChanged().collect { model ->
+                lastRender = "zones=${model.zones.map { it.id }} handle=${model.showHandle}"
                 val handle = if (model.showHandle) HandleConfig(model.handleY, ::disableBlocking, ::saveHandlePosition) else null
-                controller.render(model.zones, handle, model.display)
+                if (controller.render(model.zones, handle, model.display)) {
+                    retryDelayMs = RETRY_MIN_MS
+                } else {
+                    scheduleRetry()
+                }
             }
         }
         // Full-screen lock auto-release.
         newScope.launch {
-            repo.settings.map { if (it.fullLockActive) it.fullLockTimeoutSec else -1 }
+            // Wall-clock deadline, re-checked in short steps: coroutine delays pause in deep sleep, and a service
+            // restart must not restart the countdown.
+            repo.settings.map { it.fullLockDeadline }
                 .distinctUntilChanged()
-                .collectLatest { timeoutSec ->
-                    if (timeoutSec > 0) {
-                        delay(timeoutSec * 1000L)
-                        repo.update { it.turnedOff() }
+                .collectLatest { deadline ->
+                    if (deadline == null) return@collectLatest
+                    while (true) {
+                        val remaining = deadline - System.currentTimeMillis()
+                        if (remaining <= 0) {
+                            repo.update { if (it.fullLockDeadline == deadline) it.turnedOff(OffReason.TIMEOUT) else it }
+                            break
+                        }
+                        delay(minOf(remaining, DEADLINE_CHECK_MS))
                     }
                 }
         }
@@ -133,16 +186,27 @@ class PointerGuardService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        // Fallback for missed screen broadcasts: any window change re-reads the keyguard state.
-        screenLocked.value = isKeyguardLocked()
+        // Fallback for a missed USER_PRESENT: a window change after unlocking clears the flag. It only ever clears:
+        // events fired during the keyguard's exit animation still report "locked" and must not re-hide the zones.
+        if (screenLocked.value && !isKeyguardLocked()) screenLocked.value = false
         val pkg = event.packageName?.toString() ?: return
-        if (pkg == SYSTEM_UI || pkg in imePackages()) return
-        // Our own overlay windows also emit window-state events; only our activity counts as "foreground".
-        if (pkg == packageName && event.className?.toString() != MainActivity::class.java.name) return
+        if (pkg == SYSTEM_UI || pkg in imePackages) return
+        // Own windows (overlays, blur dialogs, our activity) are ignored: the own-app exemption comes from the
+        // activity lifecycle (GuardState.appInForeground), which is not subject to event loss or restarts.
+        if (pkg == packageName) return
         foregroundPackage.value = pkg
     }
 
     override fun onInterrupt() = Unit
+
+    /** `adb shell dumpsys activity service com.congthiep.ignorepointer/.service.PointerGuardService` */
+    override fun dump(fd: FileDescriptor?, writer: PrintWriter, args: Array<out String>?) {
+        writer.println("connected=${scope != null} screenLocked=${screenLocked.value} keyguardNow=${isKeyguardLocked()}")
+        writer.println("editing=${graph.guardState.editing.value} appInForeground=${graph.guardState.appInForeground.value}")
+        writer.println("foregroundPackage=${foregroundPackage.value} display=${display.value} blur=${blurEnabled.value}")
+        writer.println("lastInputs=$lastInputs")
+        writer.println("lastRender=$lastRender retryTick=${retryTick.value}")
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -190,14 +254,14 @@ class PointerGuardService : AccessibilityService() {
     }
 
     private fun disableBlocking() {
-        graph.updateSettings { it.turnedOff() }
+        graph.updateSettings { it.turnedOff(OffReason.HANDLE) }
     }
 
     private suspend fun runPanic() {
         delay(PANIC_HOLD_MS)
         val repo = graph.settingsRepository
         if (!repo.settings.first().panicVolumeCombo) return
-        repo.update { it.turnedOff() }
+        repo.update { it.turnedOff(OffReason.VOLUME_KEYS) }
         vibrate()
     }
 
@@ -206,28 +270,54 @@ class PointerGuardService : AccessibilityService() {
             ?.vibrate(VibrationEffect.createOneShot(VIBRATE_MS, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
+    private fun scheduleRetry() {
+        if (retryJob?.isActive == true) return
+        val wait = retryDelayMs
+        retryDelayMs = (retryDelayMs * 2).coerceAtMost(RETRY_MAX_MS)
+        retryJob = scope?.launch {
+            delay(wait)
+            retryTick.value++
+        }
+    }
+
+    private fun resetPanicKeys() {
+        volumeUpDown = false
+        volumeDownDown = false
+        panicJob?.cancel()
+        panicJob = null
+    }
+
     private fun shutdown() {
+        removeBlurListener?.invoke()
+        removeBlurListener = null
+        retryJob = null
+        retryDelayMs = RETRY_MIN_MS
         if (screenReceiverRegistered) {
             unregisterReceiver(screenReceiver)
             screenReceiverRegistered = false
         }
         getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
-        panicJob = null
-        volumeUpDown = false
-        volumeDownDown = false
+        resetPanicKeys()
         overlay?.clear()
         overlay = null
         scope?.cancel()
         scope = null
     }
 
-    private fun imePackages(): Set<String> =
-        getSystemService(InputMethodManager::class.java)?.enabledInputMethodList?.mapTo(HashSet()) { it.packageName }
-            ?: emptySet()
+    /** Enabled keyboards; refreshed on connect and on every screen-on (keyboards change rarely). */
+    private var imePackages: Set<String> = emptySet()
+
+    private fun refreshImePackages() {
+        imePackages = getSystemService(InputMethodManager::class.java)?.enabledInputMethodList
+            ?.mapTo(HashSet()) { it.packageName } ?: emptySet()
+    }
 
     private companion object {
         const val SYSTEM_UI = "com.android.systemui"
         const val PANIC_HOLD_MS = 1500L
+        const val DEADLINE_CHECK_MS = 5_000L
+        const val RETRY_MIN_MS = 250L
+        const val RETRY_MAX_MS = 5_000L
         const val VIBRATE_MS = 200L
     }
 }

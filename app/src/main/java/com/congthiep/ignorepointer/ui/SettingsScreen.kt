@@ -54,8 +54,16 @@ fun SettingsScreen(graph: AppGraph, onBack: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.settings_unlock_button))
                     Text(stringResource(R.string.settings_unlock_button_desc), style = MaterialTheme.typography.bodySmall)
+                    if (!settings.panicVolumeCombo) {
+                        Text(stringResource(R.string.settings_unlock_forced), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
-                Switch(settings.showUnlockButton, { on -> graph.updateSettings { it.copy(showUnlockButton = on) } })
+                // The service forces the handle on when the volume combo is off; the switch shows the same.
+                Switch(
+                    checked = settings.showUnlockButton || !settings.panicVolumeCombo,
+                    enabled = settings.panicVolumeCombo,
+                    onCheckedChange = { on -> graph.updateSettings { it.copy(showUnlockButton = on) } },
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

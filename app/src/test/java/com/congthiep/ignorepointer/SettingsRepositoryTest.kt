@@ -66,4 +66,21 @@ class SettingsRepositoryTest {
         dataStore.edit { it[stringPreferencesKey("settings_json")] = "{not json" }
         assertEquals(Settings(), repo.settings.first())
     }
+
+    @Test
+    fun corruptFileFallsBackToDefaultsInsteadOfThrowing() = runBlocking {
+        val corrupt = File.createTempFile("corrupt", ".preferences_pb")
+        corrupt.writeBytes(byteArrayOf(0x7f, 0x00, 0x13, 0x37, 0x42))
+        val newScope = CoroutineScope(Dispatchers.IO + Job())
+        try {
+            val store = PreferenceDataStoreFactory.create(
+                corruptionHandler = androidx.datastore.core.handlers.ReplaceFileCorruptionHandler { androidx.datastore.preferences.core.emptyPreferences() },
+                scope = newScope,
+            ) { corrupt }
+            assertEquals(Settings(), SettingsRepository(store).settings.first())
+        } finally {
+            newScope.cancel()
+            corrupt.delete()
+        }
+    }
 }

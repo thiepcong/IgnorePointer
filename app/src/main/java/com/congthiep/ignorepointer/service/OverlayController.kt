@@ -4,10 +4,10 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Display
 import android.view.Gravity
-import android.view.Surface
 import android.view.WindowManager
 
 /**
@@ -19,23 +19,30 @@ class OverlayController(private val context: Context) : OverlayFactory {
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private val renderer = OverlayRenderer(this)
 
-    fun render(zones: List<com.congthiep.ignorepointer.domain.model.BlockZone>, handle: HandleConfig?, display: DisplaySize) =
+    fun render(zones: List<com.congthiep.ignorepointer.domain.model.BlockZone>, handle: HandleConfig?, display: DisplaySize): Boolean =
         renderer.render(zones, handle, display)
 
     fun clear() = renderer.clear()
 
+    /**
+     * Size, rotation and density all come from the same [Display] snapshot, so they are always consistent with each
+     * other (WindowMetrics of a service context can lag behind rotation or follow an activity's multi-window bounds).
+     */
     @Suppress("DEPRECATION")
     fun displaySize(): DisplaySize {
-        val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
-        val rotation = display?.rotation ?: Surface.ROTATION_0
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val b = windowManager.currentWindowMetrics.bounds
-            DisplaySize(b.width(), b.height(), rotation)
-        } else {
-            val metrics = android.util.DisplayMetrics()
-            windowManager.defaultDisplay.getRealMetrics(metrics)
-            DisplaySize(metrics.widthPixels, metrics.heightPixels, rotation)
-        }
+        val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+            ?: return DisplaySize(0, 0)
+        val metrics = DisplayMetrics()
+        display.getRealMetrics(metrics)
+        return DisplaySize(metrics.widthPixels, metrics.heightPixels, display.rotation, metrics.densityDpi)
+    }
+
+    /** Cross-window blur can be switched off at runtime (battery saver, developer options). */
+    fun addBlurListener(listener: (Boolean) -> Unit): (() -> Unit)? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        val consumer = java.util.function.Consumer<Boolean> { listener(it) }
+        windowManager.addCrossWindowBlurEnabledListener(consumer)
+        return { windowManager.removeCrossWindowBlurEnabledListener(consumer) }
     }
 
     override fun blurSupported(): Boolean =
@@ -69,8 +76,15 @@ internal fun WindowManager.LayoutParams.applyFrame(rect: PxRect) {
     y = rect.top
     width = rect.width
     height = rect.height
+    applyCutoutMode()
+}
+
+/** Without this, a NO_LIMITS window is clipped to the cutout-safe area and the notch strip is not covered. */
+internal fun WindowManager.LayoutParams.applyCutoutMode() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
     }
 }
 

@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.congthiep.ignorepointer.R
 import com.congthiep.ignorepointer.di.AppGraph
+import com.congthiep.ignorepointer.domain.model.OffReason
 import com.congthiep.ignorepointer.domain.model.Profile
 import java.util.UUID
 
@@ -92,7 +93,7 @@ fun HomeScreen(
                         }
                         Switch(
                             checked = settings.masterEnabled,
-                            onCheckedChange = { on -> graph.updateSettings { if (on) it.copy(masterEnabled = true) else it.turnedOff() } },
+                            onCheckedChange = { on -> graph.updateSettings { if (on) it.copy(masterEnabled = true) else it.turnedOff(OffReason.SWITCH) } },
                         )
                     }
                 }
@@ -186,7 +187,7 @@ fun HomeScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmFull = false
-                    graph.updateSettings { it.copy(masterEnabled = true, fullScreenActive = true) }
+                    graph.updateSettings { it.withFullScreen(System.currentTimeMillis()) }
                 }) { Text(stringResource(R.string.home_block_full)) }
             },
             dismissButton = { TextButton(onClick = { confirmFull = false }) { Text(stringResource(R.string.action_cancel)) } },

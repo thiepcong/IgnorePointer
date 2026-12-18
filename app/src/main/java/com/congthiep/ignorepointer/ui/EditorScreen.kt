@@ -119,6 +119,9 @@ private val PALETTE = listOf(
     0xFFE53935, 0xFFFB8C00, 0xFFFDD835, 0xFF43A047, 0xFF1E88E5, 0xFF8E24AA, 0xFF212121, 0xFFFFFFFF,
 ).map { it.toInt() }
 
+/** Each zone is one overlay window; this keeps low-end devices responsive. */
+private const val MAX_ZONES = 20
+
 /** Edges closer than this (fraction of the screen) snap to the screen border. */
 private const val SNAP = 0.015f
 
@@ -199,7 +202,7 @@ private fun EditorContent(
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { pos ->
-                        drag = hitTest(zones, selectedId, pos, canvasSize, handleHitPx) ?: run {
+                        drag = hitTest(zones, selectedId, pos, canvasSize, handleHitPx) ?: if (zones.size >= MAX_ZONES) null else run {
                             val anchor = toFraction(pos)
                             val zone = brush.applyTo(
                                 BlockZone(UUID.randomUUID().toString(), nextLabel(), anchor.x, anchor.y, anchor.x, anchor.y),
@@ -363,7 +366,11 @@ private fun EditorContent(
                         )
                     }
                     Text(
-                        stringResource(if (selectedId == null) R.string.editor_hint_draw else R.string.editor_hint_selected),
+                        when {
+                            zones.size >= MAX_ZONES -> stringResource(R.string.editor_max_zones, MAX_ZONES)
+                            selectedId == null -> stringResource(R.string.editor_hint_draw)
+                            else -> stringResource(R.string.editor_hint_selected)
+                        },
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Row(
@@ -372,7 +379,7 @@ private fun EditorContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (selected != null) {
-                            OutlinedButton(onClick = {
+                            OutlinedButton(enabled = zones.size < MAX_ZONES, onClick = {
                                 val copy = selected.copy(id = UUID.randomUUID().toString(), label = nextLabel()).moved(0.04f, 0.04f)
                                 zones.add(copy)
                                 selectedId = copy.id
@@ -531,8 +538,8 @@ private fun EditorWindowEffect(graph: AppGraph) {
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> graph.guardState.setEditing(true)
-                Lifecycle.Event.ON_STOP -> graph.guardState.setEditing(false)
+                Lifecycle.Event.ON_RESUME -> graph.guardState.setEditing(true)
+                Lifecycle.Event.ON_PAUSE -> graph.guardState.setEditing(false)
                 else -> Unit
             }
         }

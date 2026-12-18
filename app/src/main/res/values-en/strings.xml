@@ -83,4 +83,6 @@
     <string name="editor_hint_selected">Drag inside to move, drag the dots to resize. Shape, color and style changes apply to the selected zone.</string>
     <string name="home_zones_title">Block zones</string>
     <string name="home_zones_physical">Zones are pinned to the physical screen: when you rotate the phone they stay on the same spot of the glass, never moved or rescaled.</string>
+    <string name="editor_max_zones">Maximum of %1$d zones reached. Delete or merge zones to draw more.</string>
+    <string name="settings_unlock_forced">Forced on because the volume-key combo is off: at least one way to unblock must always exist.</string>
 </resources>

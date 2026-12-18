@@ -16,7 +16,7 @@ data class PxRect(val left: Int, val top: Int, val right: Int, val bottom: Int) 
  * Current logical display size and its rotation away from the natural orientation, in quarter turns
  * (same values as [android.view.Surface.ROTATION_0]..ROTATION_270).
  */
-data class DisplaySize(val width: Int, val height: Int, val rotation: Int = 0) {
+data class DisplaySize(val width: Int, val height: Int, val rotation: Int = 0, val densityDpi: Int = 0) {
     private val quarterTurned: Boolean get() = rotation % 2 == 1
     val naturalWidth: Int get() = if (quarterTurned) height else width
     val naturalHeight: Int get() = if (quarterTurned) width else height
@@ -29,7 +29,8 @@ class HandleConfig(val yFraction: Float, val onUnlock: () -> Unit, val onMoved: 
 interface ZoneWindow {
     val isBlur: Boolean
     fun show(zone: BlockZone, rect: PxRect): Boolean
-    fun update(zone: BlockZone, rect: PxRect)
+    /** @return false if the window could not be updated (the renderer then retries later). */
+    fun update(zone: BlockZone, rect: PxRect): Boolean
     fun remove()
 }
 
@@ -52,11 +53,14 @@ interface OverlayFactory {
 class OverlayRenderer(private val factory: OverlayFactory) {
     private val windows = LinkedHashMap<String, ZoneWindow>()
     private var handle: HandleWindow? = null
+    private var handleDensity = 0
 
     val liveZoneIds: Set<String> get() = windows.keys.toSet()
     val handleVisible: Boolean get() = handle != null
 
-    fun render(zones: List<BlockZone>, handleConfig: HandleConfig?, display: DisplaySize) {
+    /** @return true when every wanted window is on screen at its rect; false means "render again later". */
+    fun render(zones: List<BlockZone>, handleConfig: HandleConfig?, display: DisplaySize): Boolean {
+        var complete = true
         val wanted = zones.associateBy { it.id }
         val stale = windows.keys.filter { it !in wanted }
         for (id in stale) windows.remove(id)?.remove()
@@ -68,7 +72,7 @@ class OverlayRenderer(private val factory: OverlayFactory) {
             val blur = zone.style == ZoneStyle.BLUR && blurSupported
             val existing = windows[id]
             if (existing != null && existing.isBlur == blur) {
-                existing.update(zone, rect)
+                if (!existing.update(zone, rect)) complete = false
                 continue
             }
             if (existing != null) {
@@ -79,9 +83,13 @@ class OverlayRenderer(private val factory: OverlayFactory) {
             if (window.show(zone, rect)) {
                 windows[id] = window
                 added = true
+            } else {
+                complete = false
             }
         }
-        syncHandle(if (windows.isEmpty()) null else handleConfig, added, display)
+        val wantHandle = if (windows.isEmpty()) null else handleConfig
+        if (!syncHandle(wantHandle, added, display)) complete = false
+        return complete
     }
 
     fun clear() {
@@ -93,21 +101,25 @@ class OverlayRenderer(private val factory: OverlayFactory) {
     }
 
     /** The handle must stay above the zones, so it is re-added after any zone window was added. */
-    private fun syncHandle(config: HandleConfig?, zonesAdded: Boolean, display: DisplaySize) {
+    /** Also recreated on density change, since its pixel size is derived from density at creation. */
+    private fun syncHandle(config: HandleConfig?, zonesAdded: Boolean, display: DisplaySize): Boolean {
         val current = handle
         if (config == null) {
             current?.detach()
             handle = null
-            return
+            return true
         }
-        if (current != null && !zonesAdded) {
+        if (current != null && !zonesAdded && display.densityDpi == handleDensity) {
             current.bind(config, display)
-            return
+            return true
         }
         current?.detach()
         handle = null
         val window = factory.handleWindow()
-        if (window.attach(config, display)) handle = window
+        if (!window.attach(config, display)) return false
+        handle = window
+        handleDensity = display.densityDpi
+        return true
     }
 }
 
@@ -139,4 +151,34 @@ fun BlockZone.toPxRect(display: DisplaySize): PxRect {
         3 -> PxRect((h - b).roundToInt(), l.roundToInt(), (h - t).roundToInt(), r.roundToInt())
         else -> PxRect(l.roundToInt(), t.roundToInt(), r.roundToInt(), b.roundToInt())
     }
+}
+
+/**
+ * Frame of the unblock handle. It is pinned to the physical screen like the zones: it sits on the device's natural
+ * right edge, starting at [fraction] of the natural height. On rotation it follows that edge (top edge at
+ * ROTATION_90, left at 180, bottom at 270). [thickness] is the extent perpendicular to the edge, [length] along it.
+ */
+fun handleFrame(display: DisplaySize, fraction: Float, length: Int, thickness: Int): PxRect {
+    val naturalLength = display.naturalHeight
+    val start = (fraction.coerceIn(0f, 1f) * naturalLength).roundToInt().coerceIn(0, (naturalLength - length).coerceAtLeast(0))
+    val w = display.width
+    val h = display.height
+    return when (display.rotation) {
+        1 -> PxRect(start, 0, start + length, thickness)
+        2 -> PxRect(0, h - start - length, thickness, h - start)
+        3 -> PxRect(w - start - length, h - thickness, w - start, h)
+        else -> PxRect(w - thickness, start, w, start + length)
+    }
+}
+
+/** Screen-space drag (px) → change of the handle's natural-edge fraction. */
+fun handleFractionDelta(display: DisplaySize, dx: Float, dy: Float): Float {
+    val naturalLength = display.naturalHeight.toFloat()
+    if (naturalLength <= 0f) return 0f
+    return when (display.rotation) {
+        1 -> dx
+        2 -> -dy
+        3 -> -dx
+        else -> dy
+    } / naturalLength
 }

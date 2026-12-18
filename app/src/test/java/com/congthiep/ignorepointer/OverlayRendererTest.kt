@@ -10,6 +10,8 @@ import com.congthiep.ignorepointer.service.OverlayFactory
 import com.congthiep.ignorepointer.service.OverlayRenderer
 import com.congthiep.ignorepointer.service.PxRect
 import com.congthiep.ignorepointer.service.ZoneWindow
+import com.congthiep.ignorepointer.service.handleFrame
+import com.congthiep.ignorepointer.service.handleFractionDelta
 import com.congthiep.ignorepointer.service.toPxRect
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
@@ -18,7 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Fake window system: tracks which windows are really on screen, like WindowManager would. */
-private class FakeWm(var blur: Boolean = false, var failNextShow: Boolean = false) : OverlayFactory {
+private class FakeWm(var blur: Boolean = false, var failNextShow: Boolean = false, var failNextUpdate: Boolean = false) : OverlayFactory {
     val liveZones = mutableListOf<FakeZone>()
     val liveHandles = mutableListOf<FakeHandle>()
     val events = mutableListOf<String>()
@@ -39,10 +41,15 @@ private class FakeWm(var blur: Boolean = false, var failNextShow: Boolean = fals
             return true
         }
 
-        override fun update(zone: BlockZone, rect: PxRect) {
+        override fun update(zone: BlockZone, rect: PxRect): Boolean {
             check(this in liveZones) { "update on removed window" }
+            if (failNextUpdate) {
+                failNextUpdate = false
+                return false
+            }
             this.zone = zone
             this.rect = rect
+            return true
         }
 
         override fun remove() {
@@ -116,12 +123,36 @@ class OverlayRendererTest {
     fun failedShowIsRetriedOnNextRender() {
         val wm = FakeWm(failNextShow = true)
         val renderer = OverlayRenderer(wm)
-        renderer.render(listOf(zone("a")), handle, portrait)
+        assertFalse(renderer.render(listOf(zone("a")), handle, portrait))
         assertTrue(wm.liveZones.isEmpty())
         assertFalse(renderer.handleVisible)
-        renderer.render(listOf(zone("a")), handle, portrait)
+        assertTrue(renderer.render(listOf(zone("a")), handle, portrait))
         assertEquals(listOf("a"), wm.liveZones.map { it.zone!!.id })
         assertTrue(renderer.handleVisible)
+    }
+
+    @Test
+    fun failedMoveReportsIncompleteSoTheServiceRetries() {
+        val wm = FakeWm()
+        val renderer = OverlayRenderer(wm)
+        val z = zone("a", 0f, 0.5f, 0.5f, 1f)
+        renderer.render(listOf(z), handle, portrait)
+        wm.failNextUpdate = true
+        assertFalse(renderer.render(listOf(z), handle, landscape))
+        assertTrue(renderer.render(listOf(z), handle, landscape))
+        assertEquals(PxRect(1170, 540, 2340, 1080), wm.liveZones.single().rect)
+    }
+
+    @Test
+    fun densityChangeRecreatesTheHandle() {
+        val wm = FakeWm()
+        val renderer = OverlayRenderer(wm)
+        renderer.render(listOf(zone("a")), handle, portrait.copy(densityDpi = 420))
+        wm.events.clear()
+        renderer.render(listOf(zone("a")), handle, portrait.copy(densityDpi = 420))
+        assertTrue(wm.events.isEmpty())
+        renderer.render(listOf(zone("a")), handle, portrait.copy(densityDpi = 320))
+        assertEquals(listOf("handle-", "handle+"), wm.events)
     }
 
     @Test
@@ -196,5 +227,27 @@ class OverlayRendererTest {
         assertEquals(l.width, l.height)
         assertEquals(540, l.width)
         assertEquals(1170, (l.left + l.right) / 2)
+    }
+
+    @Test
+    fun handleStaysOnTheNaturalRightEdgeInEveryRotation() {
+        // Natural portrait 1080x2340; handle 160px long, 60px thick, starting at 40% of the natural height (936px).
+        assertEquals(PxRect(1020, 936, 1080, 1096), handleFrame(portrait, 0.4f, 160, 60))
+        // ROTATION_90: natural right edge is the top edge; natural y becomes x.
+        assertEquals(PxRect(936, 0, 1096, 60), handleFrame(landscape, 0.4f, 160, 60))
+        // ROTATION_180: left edge, mirrored along the edge.
+        assertEquals(PxRect(0, 1244, 60, 1404), handleFrame(DisplaySize(1080, 2340, 2), 0.4f, 160, 60))
+        // ROTATION_270: bottom edge, mirrored along the edge.
+        assertEquals(PxRect(1244, 1020, 1404, 1080), handleFrame(DisplaySize(2340, 1080, 3), 0.4f, 160, 60))
+        // Clamped so the handle never leaves the screen.
+        assertEquals(PxRect(1020, 2180, 1080, 2340), handleFrame(portrait, 1f, 160, 60))
+    }
+
+    @Test
+    fun handleDragMovesAlongTheNaturalEdge() {
+        assertEquals(0.1f, handleFractionDelta(portrait, 0f, 234f), 1e-6f)
+        assertEquals(0.1f, handleFractionDelta(landscape, 234f, 0f), 1e-6f)
+        assertEquals(-0.1f, handleFractionDelta(DisplaySize(1080, 2340, 2), 0f, 234f), 1e-6f)
+        assertEquals(-0.1f, handleFractionDelta(DisplaySize(2340, 1080, 3), 234f, 0f), 1e-6f)
     }
 }

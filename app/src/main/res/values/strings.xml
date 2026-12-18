@@ -83,4 +83,6 @@
     <string name="editor_hint_selected">Kéo bên trong để di chuyển, kéo các chấm tròn để đổi kích thước. Đổi hình dạng, màu, kiểu sẽ áp dụng cho vùng đang chọn.</string>
     <string name="home_zones_title">Vùng chặn</string>
     <string name="home_zones_physical">Vùng chặn gắn cố định trên mặt kính: khi xoay màn hình, vùng vẫn nằm đúng chỗ đó trên màn hình, không xoay hay co giãn theo.</string>
+    <string name="editor_max_zones">Đã đạt tối đa %1$d vùng. Xóa bớt hoặc gộp vùng để vẽ thêm.</string>
+    <string name="settings_unlock_forced">Đang bắt buộc bật vì đã tắt tổ hợp phím âm lượng: luôn phải còn ít nhất một cách bỏ chặn.</string>
 </resources>

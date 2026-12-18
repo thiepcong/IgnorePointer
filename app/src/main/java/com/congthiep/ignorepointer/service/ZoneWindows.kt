@@ -37,12 +37,13 @@ internal class ViewZoneWindow(context: Context, private val wm: WindowManager) :
         return added
     }
 
-    override fun update(zone: BlockZone, rect: PxRect) {
-        if (!added) return
+    override fun update(zone: BlockZone, rect: PxRect): Boolean {
+        if (!added) return false
         view.bind(zone, drawFill = true)
-        if (rect != this.rect && wmCall("updateViewLayout") { wm.updateViewLayout(view, overlayParams(rect)) }) {
-            this.rect = rect
-        }
+        if (rect == this.rect) return true
+        if (!wmCall("updateViewLayout") { wm.updateViewLayout(view, overlayParams(rect)) }) return false
+        this.rect = rect
+        return true
     }
 
     override fun remove() {
@@ -85,14 +86,14 @@ internal class BlurZoneWindow(private val context: Context, private val wm: Wind
         return true
     }
 
-    override fun update(zone: BlockZone, rect: PxRect) {
+    override fun update(zone: BlockZone, rect: PxRect): Boolean {
         view.bind(zone, drawFill = false)
-        applyLook(zone, rect)
+        return applyLook(zone, rect)
     }
 
-    private fun applyLook(zone: BlockZone, rect: PxRect) {
-        val window = (dialog ?: return).window ?: return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    private fun applyLook(zone: BlockZone, rect: PxRect): Boolean {
+        val window = (dialog ?: return false).window ?: return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
         val density = context.resources.displayMetrics.density
         window.setBackgroundDrawable(
             GradientDrawable().apply {
@@ -104,7 +105,7 @@ internal class BlurZoneWindow(private val context: Context, private val wm: Wind
         window.setBackgroundBlurRadius((BLUR_RADIUS_DP * density).roundToInt())
         val attrs = window.attributes
         attrs.applyFrame(rect)
-        wmCall("blur dialog layout") { window.attributes = attrs }
+        return wmCall("blur dialog layout") { window.attributes = attrs }
     }
 
     override fun remove() {
