@@ -71,12 +71,7 @@ internal class BlurZoneWindow(private val context: Context, private val wm: Wind
         val window = d.window ?: return false
         window.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
         window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        window.addFlags(
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-        )
+        window.addFlags(OVERLAY_FLAGS)
         dialog = d
         applyLook(zone, rect)
         if (!wmCall("blur dialog show") { d.show() }) {

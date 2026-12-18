@@ -15,7 +15,6 @@
     <string name="onb_step5">5. Nếu công tắc tự tắt lại: có ứng dụng khác (ví dụ chế độ nghiêm ngặt, quản lý tập trung) đang bảo vệ cài đặt trợ năng. Tắt tạm ứng dụng đó rồi bật lại.</string>
     <string name="onb_step6">6. Quay lại Ignore Pointer: màn hình này sẽ tự chuyển sang trang chính khi dịch vụ chạy.</string>
     <string name="onb_tip">Mẹo an toàn: kéo thanh thông báo xuống, bấm biểu tượng bút chì và thêm ô "Chặn cảm ứng" để tắt nhanh. Hoặc giữ đồng thời hai phím âm lượng 1,5 giây.</string>
-    <string name="onb_limits">Giới hạn: không chặn được vùng cử chỉ hệ thống (vuốt quay lại, thanh home). Vùng chặn tự ẩn khi tắt màn hình/khóa máy để bạn luôn mở khóa được.</string>
     <string name="onb_open_accessibility">Mở Cài đặt trợ năng</string>
     <string name="onb_open_app_info">Mở Thông tin ứng dụng</string>
     <string name="home_title">Ignore Pointer</string>
@@ -44,7 +43,6 @@
     <string name="settings_timeout">Tự nhả chặn toàn màn hình</string>
     <string name="settings_timeout_never">Không bao giờ</string>
     <string name="settings_timeout_seconds">%1$d giây</string>
-    <string name="settings_panic">Giữ hai phím âm lượng để tắt</string>
     <string name="settings_panic_desc">Giữ âm lượng lên + xuống 1,5 giây sẽ tắt chặn cảm ứng.</string>
     <string name="home_confirm_full_title">Chặn toàn màn hình?</string>
     <string name="settings_exempt_self">Không chặn khi đang mở app này</string>
@@ -85,4 +83,18 @@
     <string name="home_zones_physical">Vùng chặn gắn cố định trên mặt kính: khi xoay màn hình, vùng vẫn nằm đúng chỗ đó trên màn hình, không xoay hay co giãn theo.</string>
     <string name="editor_max_zones">Đã đạt tối đa %1$d vùng. Xóa bớt hoặc gộp vùng để vẽ thêm.</string>
     <string name="settings_unlock_forced">Đang bắt buộc bật vì đã tắt tổ hợp phím âm lượng: luôn phải còn ít nhất một cách bỏ chặn.</string>
+    <string name="settings_lock_screen">Chặn cả trên màn hình khóa</string>
+    <string name="settings_lock_screen_desc">Giữ vùng chặn khi máy đang khóa (cho màn hình bị chạm ảo vào ô nhập mã). Vạch đỏ ở mép phải và tổ hợp phím âm lượng vẫn dùng được để bỏ chặn.</string>
+    <string name="settings_battery">Không tối ưu pin cho app</string>
+    <string name="settings_battery_desc">Nên bật trên máy cũ: tránh hệ thống tắt dịch vụ chặn khi chạy nền lâu.</string>
+    <string name="settings_battery_ok">Đã tắt tối ưu pin cho app.</string>
+    <string name="settings_battery_action">Cho phép</string>
+    <string name="onb_limits">Giới hạn: không chặn được vùng cử chỉ hệ thống (vuốt quay lại, thanh home). Vùng chặn hoạt động cả trên màn hình khóa (có thể tắt trong Cài đặt).</string>
+    <string name="settings_section_scope">Phạm vi chặn</string>
+    <string name="settings_section_exits">Cách bỏ chặn (an toàn)</string>
+    <string name="settings_section_stability">Độ ổn định</string>
+    <string name="settings_exits_hint">Luôn có ít nhất một cách bỏ chặn: vạch đỏ ở mép phải hoặc giữ 2 phím âm lượng.</string>
+    <string name="settings_reset_defaults">Khôi phục cài đặt mặc định</string>
+    <string name="settings_reset_defaults_desc">Mặc định: chặn cả trên màn hình khóa, không chặn khi đang mở app này, bật vạch đỏ bỏ chặn và phím âm lượng, tự nhả chặn toàn màn hình sau 300 giây. Vùng chặn và hồ sơ được giữ nguyên.</string>
+    <string name="settings_panic">Giữ 2 phím âm lượng để bỏ chặn</string>
 </resources>

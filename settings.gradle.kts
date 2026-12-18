@@ -22,3 +22,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "ignore-pointer"
 include(":app")
+// On-device multi-touch probe for the overlay (test tooling, never shipped).
+include(":touchprobe")

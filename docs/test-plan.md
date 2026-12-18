@@ -22,3 +22,15 @@
 
 Notes: Samsung defers QS tile clicks while locked (applied on unlock) and `cmd statusbar click-tile` only works with the shade expanded. Android puts an accessibility service in "crashed" state after repeated crashes in a short time (blocking stops; re-enable or update the app).
 
+## Multi-touch probe (ghost touches)
+`touchprobe/` is a test-only app. With IgnorePointer on and a zone covering (inX,inY) but not (outX,outY):
+```
+./gradlew :touchprobe:assembleDebug :touchprobe:assembleDebugAndroidTest
+adb install -r touchprobe/build/outputs/apk/debug/touchprobe-debug.apk
+adb install -r touchprobe/build/outputs/apk/androidTest/debug/touchprobe-debug-androidTest.apk
+adb shell am instrument -w -e inX 300 -e inY 1630 -e outX 800 -e outY 1000 com.congthiep.touchprobe.test/androidx.test.runner.AndroidJUnitRunner
+```
+It injects (without suppressing accessibility services) a tap in/out of the zone, a ghost touch held in the zone while
+tapping elsewhere, and a ghost touch appearing in the zone during a real gesture; the app below must never see the
+ghost pointer or freeze.
+

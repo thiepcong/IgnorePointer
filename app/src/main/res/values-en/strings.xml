@@ -15,7 +15,6 @@
     <string name="onb_step5">5. If the switch turns itself back off: another app (e.g. a strict-mode or focus manager) is protecting accessibility settings. Pause it, then turn the switch on again.</string>
     <string name="onb_step6">6. Return to Ignore Pointer: this screen switches to the main page once the service is running.</string>
     <string name="onb_tip">Safety tip: pull down the notification shade, tap the pencil icon and add the "Ignore touch" tile for a quick off switch. Or hold both volume keys for 1.5 s.</string>
-    <string name="onb_limits">Limits: system gesture edges (back swipe, home bar) cannot be blocked. Zones hide automatically while the screen is off or locked, so you can always unlock.</string>
     <string name="onb_open_accessibility">Open Accessibility settings</string>
     <string name="onb_open_app_info">Open App info</string>
     <string name="home_title">Ignore Pointer</string>
@@ -44,7 +43,6 @@
     <string name="settings_timeout">Auto-release full-screen block</string>
     <string name="settings_timeout_never">Never</string>
     <string name="settings_timeout_seconds">%1$d s</string>
-    <string name="settings_panic">Hold both volume keys to turn off</string>
     <string name="settings_panic_desc">Holding volume up + down for 1.5 s turns blocking off.</string>
     <string name="home_confirm_full_title">Block the full screen?</string>
     <string name="settings_exempt_self">Do not block while this app is open</string>
@@ -85,4 +83,18 @@
     <string name="home_zones_physical">Zones are pinned to the physical screen: when you rotate the phone they stay on the same spot of the glass, never moved or rescaled.</string>
     <string name="editor_max_zones">Maximum of %1$d zones reached. Delete or merge zones to draw more.</string>
     <string name="settings_unlock_forced">Forced on because the volume-key combo is off: at least one way to unblock must always exist.</string>
+    <string name="settings_lock_screen">Block on the lock screen too</string>
+    <string name="settings_lock_screen_desc">Keep zones while the phone is locked (for screens with ghost touches on the PIN pad). The red edge handle and the volume keys still unblock there.</string>
+    <string name="settings_battery">Exempt from battery optimization</string>
+    <string name="settings_battery_desc">Recommended on older phones: stops the system from killing the blocking service in the background.</string>
+    <string name="settings_battery_ok">Battery optimization is off for this app.</string>
+    <string name="settings_battery_action">Allow</string>
+    <string name="onb_limits">Limits: system gesture edges (back swipe, home bar) cannot be blocked. Zones also work on the lock screen (can be turned off in Settings).</string>
+    <string name="settings_section_scope">Where to block</string>
+    <string name="settings_section_exits">Ways to unblock (safety)</string>
+    <string name="settings_section_stability">Reliability</string>
+    <string name="settings_exits_hint">At least one way to unblock always stays on: the red edge handle or holding both volume keys.</string>
+    <string name="settings_reset_defaults">Restore default settings</string>
+    <string name="settings_reset_defaults_desc">Defaults: block on the lock screen too, do not block while this app is open, red unblock handle and volume keys on, full-screen block releases after 300 s. Zones and profiles are kept.</string>
+    <string name="settings_panic">Hold both volume keys to unblock</string>
 </resources>

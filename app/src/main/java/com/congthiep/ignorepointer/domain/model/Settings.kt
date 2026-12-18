@@ -24,6 +24,11 @@ data class Settings(
     val exemptOwnApp: Boolean = true,
     /** Floating "unblock" button drawn above the zones so blocking can always be turned off by touch. */
     val showUnlockButton: Boolean = true,
+    /**
+     * Keep zones on the lock screen too (accessibility overlays are drawn above it). Needed for damaged screens whose
+     * ghost touches would otherwise hit the PIN pad; the unblock handle and volume keys stay available there.
+     */
+    val blockOnLockScreen: Boolean = true,
     /** Position of the unblock handle along the device's natural right edge (fraction of the natural height). */
     val handleY: Float = 0.4f,
 ) {

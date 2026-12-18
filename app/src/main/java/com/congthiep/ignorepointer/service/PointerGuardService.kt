@@ -148,7 +148,7 @@ class PointerGuardService : AccessibilityService() {
             combine(repo.settings, environment, guard.editing, guard.appInForeground) { s, env, editing, ownAppVisible ->
                 lastInputs = "master=${s.masterEnabled} lastOff=${s.lastOff} full=${s.fullScreenActive} zones=${s.activeProfile?.zones?.size} " +
                     "editing=$editing locked=${env.screenLocked} ownAppVisible=$ownAppVisible pkg=${env.foregroundPackage}"
-                val hidden = editing || env.screenLocked || env.display.width == 0
+                val hidden = editing || (env.screenLocked && !s.blockOnLockScreen) || env.display.width == 0
                 val zones = if (hidden) emptyList() else s.activeZones(env.foregroundPackage, ownAppVisible)
                 // Never let every exit be switched off at once: without the volume combo the handle is forced on.
                 val showHandle = s.showUnlockButton || !s.panicVolumeCombo

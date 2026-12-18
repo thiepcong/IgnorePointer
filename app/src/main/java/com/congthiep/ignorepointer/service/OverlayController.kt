@@ -65,8 +65,14 @@ internal fun overlayParams(rect: PxRect): WindowManager.LayoutParams =
         PixelFormat.TRANSLUCENT,
     ).apply { applyFrame(rect) }
 
+/**
+ * FLAG_SPLIT_TOUCH is essential: without it, once a (ghost) touch lands in a zone every further finger anywhere on the
+ * screen is routed to that zone window too, so the whole phone "freezes" until the ghost touch lifts, and a ghost touch
+ * landing in a zone during a real gesture can be merged into the app's gesture as a pinch.
+ */
 internal const val OVERLAY_FLAGS = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+    WindowManager.LayoutParams.FLAG_SPLIT_TOUCH or
     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
 
