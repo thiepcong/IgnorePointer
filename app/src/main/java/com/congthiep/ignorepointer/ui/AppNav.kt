@@ -9,18 +9,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.congthiep.ignorepointer.di.AppGraph
-import com.congthiep.ignorepointer.domain.model.Orientation
 
 object Routes {
     const val HOME = "home"
     const val ONBOARDING = "onboarding"
     const val SETTINGS = "settings"
     const val PROFILE = "profile/{id}"
-    const val EDITOR = "editor/{id}/{orientation}"
+    const val EDITOR = "editor/{id}"
     const val APPS = "apps/{id}"
 
     fun profile(id: String) = "profile/$id"
-    fun editor(id: String, orientation: Orientation) = "editor/$id/${orientation.name}"
+    fun editor(id: String) = "editor/$id"
     fun apps(id: String) = "apps/$id"
 }
 
@@ -39,7 +38,7 @@ fun AppNav(graph: AppGraph) {
                 graph = graph,
                 onOpenProfile = { nav.navigate(Routes.profile(it)) },
                 onOpenSettings = { nav.navigate(Routes.SETTINGS) },
-                onEditZones = { id, o -> nav.navigate(Routes.editor(id, o)) },
+                onEditZones = { nav.navigate(Routes.editor(it)) },
             )
         }
         composable(Routes.SETTINGS) { SettingsScreen(graph, onBack = back) }
@@ -50,21 +49,14 @@ fun AppNav(graph: AppGraph) {
                 profileId = id,
                 onBack = back,
                 onChooseApps = { nav.navigate(Routes.apps(id)) },
-                onEditZones = { nav.navigate(Routes.editor(id, it)) },
+                onEditZones = { nav.navigate(Routes.editor(id)) },
             )
         }
         composable(Routes.APPS, listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             AppsScreen(graph, entry.arguments?.getString("id").orEmpty(), onBack = back)
         }
-        composable(
-            Routes.EDITOR,
-            listOf(
-                navArgument("id") { type = NavType.StringType },
-                navArgument("orientation") { type = NavType.StringType },
-            ),
-        ) { entry ->
-            val orientation = Orientation.valueOf(entry.arguments?.getString("orientation").orEmpty())
-            EditorScreen(graph, entry.arguments?.getString("id").orEmpty(), orientation, onDone = back)
+        composable(Routes.EDITOR, listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+            EditorScreen(graph, entry.arguments?.getString("id").orEmpty(), onDone = back)
         }
     }
 }

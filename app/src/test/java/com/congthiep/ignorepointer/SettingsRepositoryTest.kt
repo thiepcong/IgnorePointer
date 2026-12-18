@@ -48,7 +48,7 @@ class SettingsRepositoryTest {
             masterEnabled = true,
             activeProfileId = "b",
             profiles = listOf(
-                Profile("a", "A", portraitZones = listOf(BlockZone("z1", "Z1", 0f, 0f, 0.5f, 0.5f, shape = ZoneShape.CIRCLE, style = ZoneStyle.BLUR, color = 0xFF1E88E5.toInt(), opacity = 0.6f))),
+                Profile("a", "A", zones = listOf(BlockZone("z1", "Z1", 0f, 0f, 0.5f, 0.5f, shape = ZoneShape.CIRCLE, style = ZoneStyle.BLUR, color = 0xFF1E88E5.toInt(), opacity = 0.6f))),
                 Profile("b", "B", targetPackages = setOf("com.x"), mode = AppScope.ONLY_LISTED),
             ),
             fullScreenActive = true,

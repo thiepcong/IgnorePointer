@@ -57,6 +57,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -72,7 +75,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.congthiep.ignorepointer.R
 import com.congthiep.ignorepointer.di.AppGraph
 import com.congthiep.ignorepointer.domain.model.BlockZone
-import com.congthiep.ignorepointer.domain.model.Orientation
 import com.congthiep.ignorepointer.domain.model.ZoneShape
 import com.congthiep.ignorepointer.domain.model.ZoneStyle
 import java.util.UUID
@@ -126,21 +128,20 @@ private const val MIN_DRAWN = 0.03f
 private val FROSTED = Color(0xFFE1E4E8)
 
 @Composable
-fun EditorScreen(graph: AppGraph, profileId: String, orientation: Orientation, onDone: () -> Unit) {
+fun EditorScreen(graph: AppGraph, profileId: String, onDone: () -> Unit) {
     val settings = graph.collectSettings() ?: return
     val profile = settings.profiles.firstOrNull { it.id == profileId } ?: return
-    EditorContent(graph, profileId, orientation, profile.zones(orientation), onDone)
+    EditorContent(graph, profileId, profile.zones, onDone)
 }
 
 @Composable
 private fun EditorContent(
     graph: AppGraph,
     profileId: String,
-    orientation: Orientation,
     initial: List<BlockZone>,
     onDone: () -> Unit,
 ) {
-    EditorWindowEffect(graph, orientation)
+    EditorWindowEffect(graph)
 
     val zones = remember { mutableStateListOf<BlockZone>().apply { addAll(initial) } }
     var selectedId by remember { mutableStateOf<String?>(null) }
@@ -186,7 +187,10 @@ private fun EditorContent(
         Modifier
             .fillMaxSize()
             .background(Color(0xFF1E1F22))
-            .onSizeChanged { canvasSize = it }
+            .onSizeChanged { size ->
+                canvasSize = size
+                for (i in zones.indices) if (zones[i].shape == ZoneShape.CIRCLE) zones[i] = zones[i].squared(size)
+            }
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
                     selectedId = zones.lastOrNull { it.containsPx(pos, canvasSize) }?.id
@@ -391,7 +395,7 @@ private fun EditorContent(
                         Button(onClick = {
                             val result = zones.map { it.normalized() }
                             graph.updateSettings { s ->
-                                val updated = s.updateProfile(profileId) { it.withZones(orientation, result) }
+                                val updated = s.updateProfile(profileId) { it.copy(zones = result) }
                                 if (result.any { it.enabled }) updated.copy(masterEnabled = true, fullScreenActive = false) else updated
                             }
                             onDone()
@@ -514,26 +518,38 @@ private fun DrawScope.drawZoneShape(
 }
 
 /**
- * While editing: suppress the live overlay (so the canvas is touchable), lock the screen to the edited
- * orientation and hide system bars so the canvas maps 1:1 to the full display used by the overlay.
+ * While editing (and on screen): suppress the live overlay so the canvas is touchable, lock the screen to the natural
+ * orientation and hide system bars so the canvas maps 1:1 to the physical display used by the overlay.
  */
 @Composable
-private fun EditorWindowEffect(graph: AppGraph, orientation: Orientation) {
+private fun EditorWindowEffect(graph: AppGraph) {
     val context = LocalContext.current
     val view = LocalView.current
-    DisposableEffect(orientation) {
-        val activity = context as? Activity
-        activity?.requestedOrientation = if (orientation == Orientation.PORTRAIT) {
-            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    val lifecycleOwner = LocalLifecycleOwner.current
+    // The live overlay is suppressed only while the editor is actually on screen: leaving with Home/Recents must
+    // not keep blocking disabled in other apps.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> graph.guardState.setEditing(true)
+                Lifecycle.Event.ON_STOP -> graph.guardState.setEditing(false)
+                else -> Unit
+            }
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            graph.guardState.setEditing(false)
+        }
+    }
+    DisposableEffect(Unit) {
+        val activity = context as? Activity
+        // Zones are stored in the natural orientation, so the canvas is always drawn in it.
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_NOSENSOR
         val controller = activity?.window?.let { WindowCompat.getInsetsController(it, view) }
         controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller?.hide(WindowInsetsCompat.Type.systemBars())
-        graph.guardState.setEditing(true)
         onDispose {
-            graph.guardState.setEditing(false)
             controller?.show(WindowInsetsCompat.Type.systemBars())
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }

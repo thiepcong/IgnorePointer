@@ -29,14 +29,14 @@ data class Settings(
     /** The single "stop blocking" transition used by the switch, unlock button, tile, panic keys and timeout. */
     fun turnedOff(): Settings = copy(masterEnabled = false, fullScreenActive = false)
 
-    /** Zones that must be rendered right now for the given foreground app and orientation. */
-    fun activeZones(foregroundPackage: String?, orientation: Orientation, ownPackage: String? = null): List<BlockZone> {
+    /** Zones (natural-orientation fractions) that must be rendered right now for the given foreground app. */
+    fun activeZones(foregroundPackage: String?, ownPackage: String? = null): List<BlockZone> {
         if (!masterEnabled) return emptyList()
         if (exemptOwnApp && ownPackage != null && foregroundPackage == ownPackage) return emptyList()
         if (fullScreenActive) return listOf(BlockZone.fullScreen())
         val profile = activeProfile ?: return emptyList()
         if (!profile.appliesTo(foregroundPackage)) return emptyList()
-        return profile.zones(orientation).filter { it.enabled }.map { it.normalized() }
+        return profile.zones.filter { it.enabled }.map { it.normalized() }
     }
 
     fun updateProfile(id: String, transform: (Profile) -> Profile): Settings =

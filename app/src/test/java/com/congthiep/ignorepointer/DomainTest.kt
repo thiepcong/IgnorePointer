@@ -2,7 +2,6 @@ package com.congthiep.ignorepointer
 
 import com.congthiep.ignorepointer.domain.model.AppScope
 import com.congthiep.ignorepointer.domain.model.BlockZone
-import com.congthiep.ignorepointer.domain.model.Orientation
 import com.congthiep.ignorepointer.domain.model.Profile
 import com.congthiep.ignorepointer.domain.model.Settings
 import org.junit.Assert.assertEquals
@@ -53,26 +52,25 @@ class DomainTest {
     }
 
     @Test
-    fun activeZonesRespectsMasterOrientationAndFullScreen() {
+    fun activeZonesRespectsMasterOwnAppAndFullScreen() {
         val portrait = listOf(zone(0f, 0f, 0.5f, 0.5f), zone(0.5f, 0.5f, 1f, 1f, enabled = false))
-        val profile = Profile("default", "d", portraitZones = portrait)
+        val profile = Profile("default", "d", zones = portrait)
         val base = Settings(masterEnabled = true, profiles = listOf(profile))
-        assertEquals(1, base.activeZones(null, Orientation.PORTRAIT).size)
-        assertTrue(base.activeZones("me", Orientation.PORTRAIT, ownPackage = "me").isEmpty())
-        assertEquals(1, base.copy(exemptOwnApp = false).activeZones("me", Orientation.PORTRAIT, ownPackage = "me").size)
-        assertTrue(base.activeZones(null, Orientation.LANDSCAPE).isEmpty())
-        assertTrue(base.copy(masterEnabled = false).activeZones(null, Orientation.PORTRAIT).isEmpty())
+        assertEquals(1, base.activeZones(null).size)
+        assertTrue(base.activeZones("me", ownPackage = "me").isEmpty())
+        assertEquals(1, base.copy(exemptOwnApp = false).activeZones("me", ownPackage = "me").size)
+        assertTrue(base.copy(masterEnabled = false).activeZones(null).isEmpty())
         val full = base.copy(fullScreenActive = true)
-        assertEquals(listOf(BlockZone.FULL_SCREEN_ID), full.activeZones(null, Orientation.LANDSCAPE).map { it.id })
+        assertEquals(listOf(BlockZone.FULL_SCREEN_ID), full.activeZones(null).map { it.id })
     }
 
     @Test
     fun turnedOffClearsFullScreenAndFullScreenIgnoresScope() {
         val profile = Profile("default", "d", targetPackages = setOf("a"), mode = AppScope.ONLY_LISTED)
         val full = Settings(masterEnabled = true, fullScreenActive = true, profiles = listOf(profile))
-        assertEquals(listOf(BlockZone.FULL_SCREEN_ID), full.activeZones("other", Orientation.PORTRAIT).map { it.id })
+        assertEquals(listOf(BlockZone.FULL_SCREEN_ID), full.activeZones("other").map { it.id })
         val off = full.turnedOff()
         assertFalse(off.masterEnabled || off.fullScreenActive)
-        assertTrue(off.copy(masterEnabled = true).activeZones("other", Orientation.PORTRAIT).isEmpty())
+        assertTrue(off.copy(masterEnabled = true).activeZones("other").isEmpty())
     }
 }

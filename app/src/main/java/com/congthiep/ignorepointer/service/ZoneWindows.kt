@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.drawable.ColorDrawable
@@ -21,35 +20,35 @@ import com.congthiep.ignorepointer.domain.model.ZoneStyle
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** One overlay window for one zone. */
-internal interface ZoneWindow {
-    val isBlur: Boolean
-    fun show(zone: BlockZone, rect: Rect): Boolean
-    fun update(zone: BlockZone, rect: Rect)
-    fun remove()
-}
-
 /** Plain WindowManager view: tint / frosted / invisible zones. */
 internal class ViewZoneWindow(context: Context, private val wm: WindowManager) : ZoneWindow {
     override val isBlur = false
     private val view = ZoneView(context)
-    private var rect = Rect()
+    private var rect: PxRect? = null
 
-    override fun show(zone: BlockZone, rect: Rect): Boolean {
+    // Tracked explicitly: isAttachedToWindow only turns true on the first traversal, so a window removed in the
+    // same frame it was added would otherwise be skipped and leak (an invisible window blocking touches forever).
+    private var added = false
+
+    override fun show(zone: BlockZone, rect: PxRect): Boolean {
         view.bind(zone, drawFill = true)
-        this.rect = Rect(rect)
-        return wmCall("addView") { wm.addView(view, overlayParams(rect)) }
+        added = wmCall("addView") { wm.addView(view, overlayParams(rect)) }
+        if (added) this.rect = rect
+        return added
     }
 
-    override fun update(zone: BlockZone, rect: Rect) {
+    override fun update(zone: BlockZone, rect: PxRect) {
+        if (!added) return
         view.bind(zone, drawFill = true)
         if (rect != this.rect && wmCall("updateViewLayout") { wm.updateViewLayout(view, overlayParams(rect)) }) {
-            this.rect = Rect(rect)
+            this.rect = rect
         }
     }
 
     override fun remove() {
-        if (view.isAttached()) wmCall("removeView") { wm.removeViewImmediate(view) }
+        if (!added) return
+        added = false
+        wmCall("removeView") { wm.removeViewImmediate(view) }
     }
 }
 
@@ -62,7 +61,7 @@ internal class BlurZoneWindow(private val context: Context, private val wm: Wind
     private var dialog: Dialog? = null
     private val view = ZoneView(context)
 
-    override fun show(zone: BlockZone, rect: Rect): Boolean {
+    override fun show(zone: BlockZone, rect: PxRect): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
         val d = Dialog(context, android.R.style.Theme_Translucent_NoTitleBar)
         d.setCancelable(false)
@@ -77,24 +76,28 @@ internal class BlurZoneWindow(private val context: Context, private val wm: Wind
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
         )
-        applyLook(zone, rect)
         dialog = d
-        return wmCall("blur dialog show") { d.show() }
+        applyLook(zone, rect)
+        if (!wmCall("blur dialog show") { d.show() }) {
+            dialog = null
+            return false
+        }
+        return true
     }
 
-    override fun update(zone: BlockZone, rect: Rect) {
+    override fun update(zone: BlockZone, rect: PxRect) {
         view.bind(zone, drawFill = false)
         applyLook(zone, rect)
     }
 
-    private fun applyLook(zone: BlockZone, rect: Rect) {
+    private fun applyLook(zone: BlockZone, rect: PxRect) {
         val window = (dialog ?: return).window ?: return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val density = context.resources.displayMetrics.density
         window.setBackgroundDrawable(
             GradientDrawable().apply {
                 // The blur region follows the background's rounded outline.
-                cornerRadius = cornerRadiusPx(zone.shape, rect.width().toFloat(), rect.height().toFloat(), density)
+                cornerRadius = cornerRadiusPx(zone.shape, rect.width.toFloat(), rect.height.toFloat(), density)
                 setColor(withAlpha(zone.color, zone.opacity * BLUR_TINT_FACTOR))
             },
         )
@@ -105,8 +108,9 @@ internal class BlurZoneWindow(private val context: Context, private val wm: Wind
     }
 
     override fun remove() {
-        dialog?.let { d -> wmCall("blur dialog dismiss") { d.dismiss() } }
+        val d = dialog ?: return
         dialog = null
+        wmCall("blur dialog dismiss") { d.dismiss() }
     }
 
     private companion object {

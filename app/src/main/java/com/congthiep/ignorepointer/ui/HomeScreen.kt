@@ -33,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.congthiep.ignorepointer.R
 import com.congthiep.ignorepointer.di.AppGraph
-import com.congthiep.ignorepointer.domain.model.Orientation
 import com.congthiep.ignorepointer.domain.model.Profile
 import java.util.UUID
 
@@ -43,11 +42,11 @@ fun HomeScreen(
     graph: AppGraph,
     onOpenProfile: (String) -> Unit,
     onOpenSettings: () -> Unit,
-    onEditZones: (String, Orientation) -> Unit,
+    onEditZones: (String) -> Unit,
 ) {
     val settings = graph.collectSettings() ?: return
     val active = settings.activeProfile
-    val zones = active?.portraitZones.orEmpty()
+    val zones = active?.zones.orEmpty()
     var confirmFull by remember { mutableStateOf(false) }
     val newProfileName = stringResource(R.string.home_new_profile_name, settings.profiles.size + 1)
 
@@ -112,13 +111,13 @@ fun HomeScreen(
                     onToggle = { id, on ->
                         graph.updateSettings { s ->
                             s.updateProfile(active.id) { p ->
-                                p.copy(portraitZones = p.portraitZones.map { if (it.id == id) it.copy(enabled = on) else it })
+                                p.copy(zones = p.zones.map { if (it.id == id) it.copy(enabled = on) else it })
                             }
                         }
                     },
                     onDelete = { id ->
                         graph.updateSettings { s ->
-                            s.updateProfile(active.id) { p -> p.copy(portraitZones = p.portraitZones.filter { it.id != id }) }
+                            s.updateProfile(active.id) { p -> p.copy(zones = p.zones.filter { it.id != id }) }
                         }
                     },
                 )
@@ -128,13 +127,9 @@ fun HomeScreen(
                     Button(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = active != null,
-                        onClick = { active?.let { onEditZones(it.id, Orientation.PORTRAIT) } },
+                        onClick = { active?.let { onEditZones(it.id) } },
                     ) { Text(stringResource(R.string.home_draw_zones)) }
-                    OutlinedButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = active != null,
-                        onClick = { active?.let { onEditZones(it.id, Orientation.LANDSCAPE) } },
-                    ) { Text(stringResource(R.string.home_draw_zones_landscape)) }
+                    Text(stringResource(R.string.home_zones_physical), style = MaterialTheme.typography.bodySmall)
                 }
             }
 

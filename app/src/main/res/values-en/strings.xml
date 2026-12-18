@@ -15,7 +15,7 @@
     <string name="onb_step5">5. If the switch turns itself back off: another app (e.g. a strict-mode or focus manager) is protecting accessibility settings. Pause it, then turn the switch on again.</string>
     <string name="onb_step6">6. Return to Ignore Pointer: this screen switches to the main page once the service is running.</string>
     <string name="onb_tip">Safety tip: pull down the notification shade, tap the pencil icon and add the "Ignore touch" tile for a quick off switch. Or hold both volume keys for 1.5 s.</string>
-    <string name="onb_limits">Limits: system gesture edges (back swipe, home bar, notification shade pull) cannot be blocked; the lock screen and system permission dialogs are not covered.</string>
+    <string name="onb_limits">Limits: system gesture edges (back swipe, home bar) cannot be blocked. Zones hide automatically while the screen is off or locked, so you can always unlock.</string>
     <string name="onb_open_accessibility">Open Accessibility settings</string>
     <string name="onb_open_app_info">Open App info</string>
     <string name="home_title">Ignore Pointer</string>
@@ -33,11 +33,8 @@
     <string name="profile_name">Profile name</string>
     <string name="profile_scope">App scope</string>
     <string name="profile_choose_apps">Choose apps (%1$d)</string>
-    <string name="orientation_portrait">Portrait</string>
-    <string name="orientation_landscape">Landscape</string>
     <string name="profile_zones">Block zones</string>
     <string name="profile_no_zones">No zones yet</string>
-    <string name="profile_edit_zones">Edit zones (%1$s)</string>
     <string name="profile_delete">Delete profile</string>
     <string name="zone_default_label">Zone %1$d</string>
     <string name="editor_delete_zone">Delete zone</string>
@@ -57,9 +54,7 @@
     <string name="home_status_off">Off — nothing is blocked</string>
     <string name="home_status_on">Blocking your drawn zones over every app</string>
     <string name="home_status_full">Blocking the FULL SCREEN</string>
-    <string name="home_zones_title">Block zones (portrait)</string>
     <string name="home_draw_zones">Draw / edit block zones</string>
-    <string name="home_draw_zones_landscape">Draw zones for landscape</string>
     <string name="zone_summary">Position %1$d%%, %2$d%% · Size %3$d×%4$d%%</string>
     <string name="editor_empty">Put a finger on the screen and drag diagonally to draw a block zone.</string>
     <string name="editor_clear_all">Clear all</string>
@@ -86,4 +81,6 @@
     <string name="home_exempt_hint">Zones are hidden while this app is open so you can always turn them off. Go to the home screen or another app to see them work. To unblock from another app, tap the red tab on the right screen edge, then the padlock.</string>
     <string name="editor_hint_draw">Pick a shape above, then drag on empty space to draw. Tap a zone to select and adjust it.</string>
     <string name="editor_hint_selected">Drag inside to move, drag the dots to resize. Shape, color and style changes apply to the selected zone.</string>
+    <string name="home_zones_title">Block zones</string>
+    <string name="home_zones_physical">Zones are pinned to the physical screen: when you rotate the phone they stay on the same spot of the glass, never moved or rescaled.</string>
 </resources>

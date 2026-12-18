@@ -15,7 +15,7 @@
     <string name="onb_step5">5. Nếu công tắc tự tắt lại: có ứng dụng khác (ví dụ chế độ nghiêm ngặt, quản lý tập trung) đang bảo vệ cài đặt trợ năng. Tắt tạm ứng dụng đó rồi bật lại.</string>
     <string name="onb_step6">6. Quay lại Ignore Pointer: màn hình này sẽ tự chuyển sang trang chính khi dịch vụ chạy.</string>
     <string name="onb_tip">Mẹo an toàn: kéo thanh thông báo xuống, bấm biểu tượng bút chì và thêm ô "Chặn cảm ứng" để tắt nhanh. Hoặc giữ đồng thời hai phím âm lượng 1,5 giây.</string>
-    <string name="onb_limits">Giới hạn: không chặn được vùng cử chỉ hệ thống (vuốt quay lại, thanh home, kéo thanh thông báo); không phủ lên màn hình khóa và hộp thoại cấp quyền hệ thống.</string>
+    <string name="onb_limits">Giới hạn: không chặn được vùng cử chỉ hệ thống (vuốt quay lại, thanh home). Vùng chặn tự ẩn khi tắt màn hình/khóa máy để bạn luôn mở khóa được.</string>
     <string name="onb_open_accessibility">Mở Cài đặt trợ năng</string>
     <string name="onb_open_app_info">Mở Thông tin ứng dụng</string>
     <string name="home_title">Ignore Pointer</string>
@@ -33,11 +33,8 @@
     <string name="profile_name">Tên hồ sơ</string>
     <string name="profile_scope">Phạm vi ứng dụng</string>
     <string name="profile_choose_apps">Chọn ứng dụng (%1$d)</string>
-    <string name="orientation_portrait">Dọc</string>
-    <string name="orientation_landscape">Ngang</string>
     <string name="profile_zones">Vùng chặn</string>
     <string name="profile_no_zones">Chưa có vùng nào</string>
-    <string name="profile_edit_zones">Chỉnh sửa vùng (%1$s)</string>
     <string name="profile_delete">Xóa hồ sơ</string>
     <string name="zone_default_label">Vùng %1$d</string>
     <string name="editor_delete_zone">Xóa vùng</string>
@@ -57,9 +54,7 @@
     <string name="home_status_off">Đang tắt — không chặn gì</string>
     <string name="home_status_on">Đang chặn các vùng đã vẽ trên mọi ứng dụng</string>
     <string name="home_status_full">Đang chặn TOÀN MÀN HÌNH</string>
-    <string name="home_zones_title">Vùng chặn (màn hình dọc)</string>
     <string name="home_draw_zones">Vẽ / sửa vùng chặn</string>
-    <string name="home_draw_zones_landscape">Vẽ vùng cho màn hình ngang</string>
     <string name="zone_summary">Vị trí %1$d%%, %2$d%% · Kích thước %3$d×%4$d%%</string>
     <string name="editor_empty">Đặt ngón tay lên màn hình và kéo chéo để vẽ một vùng chặn.</string>
     <string name="editor_clear_all">Xóa hết</string>
@@ -86,4 +81,6 @@
     <string name="home_exempt_hint">Trong app này vùng chặn được tạm ẩn để bạn luôn tắt được. Thoát ra màn hình chính hoặc mở app khác để thấy vùng chặn hoạt động. Muốn bỏ chặn khi ở app khác: chạm vạch đỏ ở mép phải màn hình rồi chạm ổ khóa.</string>
     <string name="editor_hint_draw">Chọn hình dạng ở trên rồi kéo trên chỗ trống để vẽ. Chạm vào một vùng để chọn và chỉnh.</string>
     <string name="editor_hint_selected">Kéo bên trong để di chuyển, kéo các chấm tròn để đổi kích thước. Đổi hình dạng, màu, kiểu sẽ áp dụng cho vùng đang chọn.</string>
+    <string name="home_zones_title">Vùng chặn</string>
+    <string name="home_zones_physical">Vùng chặn gắn cố định trên mặt kính: khi xoay màn hình, vùng vẫn nằm đúng chỗ đó trên màn hình, không xoay hay co giãn theo.</string>
 </resources>

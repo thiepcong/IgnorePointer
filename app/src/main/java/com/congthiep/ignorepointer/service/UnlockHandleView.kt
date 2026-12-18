@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
  * Two deliberate taps are needed to unblock, so the handle cannot be triggered by accident.
  */
 @SuppressLint("ViewConstructor")
-internal class UnlockHandleView(context: Context, private val wm: WindowManager) : View(context) {
+internal class UnlockHandleView(context: Context, private val wm: WindowManager) : View(context), HandleWindow {
 
     private val density = context.resources.displayMetrics.density
     private val tabWidth = 6 * density
@@ -60,16 +60,20 @@ internal class UnlockHandleView(context: Context, private val wm: WindowManager)
         contentDescription = context.getString(R.string.unlock_button)
     }
 
-    fun attach(config: HandleConfig, displayHeight: Int): Boolean {
+    /** See [ViewZoneWindow]: attachment is tracked explicitly so a quick add/remove never leaks the window. */
+    private var added = false
+
+    override fun attach(config: HandleConfig, display: DisplaySize): Boolean {
         this.config = config
-        this.displayHeight = displayHeight
+        this.displayHeight = display.height
         params.y = yFor(config.yFraction)
-        return wmCall("handle addView") { wm.addView(this, params) }
+        added = wmCall("handle addView") { wm.addView(this, params) }
+        return added
     }
 
-    fun bind(config: HandleConfig, displayHeight: Int) {
+    override fun bind(config: HandleConfig, display: DisplaySize) {
         this.config = config
-        this.displayHeight = displayHeight
+        this.displayHeight = display.height
         val y = yFor(config.yFraction)
         if (y != params.y && !dragging) {
             params.y = y
@@ -77,9 +81,11 @@ internal class UnlockHandleView(context: Context, private val wm: WindowManager)
         }
     }
 
-    fun detach() {
+    override fun detach() {
         removeCallbacks(collapseRunnable)
-        if (isAttachedToWindow) wmCall("handle removeView") { wm.removeViewImmediate(this) }
+        if (!added) return
+        added = false
+        wmCall("handle removeView") { wm.removeViewImmediate(this) }
     }
 
     private fun yFor(fraction: Float) =
@@ -96,7 +102,7 @@ internal class UnlockHandleView(context: Context, private val wm: WindowManager)
     }
 
     private fun relayout() {
-        if (isAttachedToWindow) wmCall("handle updateViewLayout") { wm.updateViewLayout(this, params) }
+        if (added) wmCall("handle updateViewLayout") { wm.updateViewLayout(this, params) }
     }
 
     override fun onDraw(canvas: Canvas) {
